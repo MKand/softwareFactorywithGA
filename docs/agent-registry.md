@@ -51,7 +51,9 @@ gcloud agent-registry skills update private-write-spec --location global --proje
 ```
 
 Pinned revisions are a good stage point: the agent uses exactly the version
-that was scanned and approved.
+that was scanned and approved. With `enabled-blocking` scanning, setting a new
+default revision fails with `FAILED_PRECONDITION ... pending scan results` until
+the scan finishes (about a minute). That error is itself a good governance moment.
 
 ## What to show on stage
 

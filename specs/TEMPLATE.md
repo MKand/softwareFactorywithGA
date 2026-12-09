@@ -45,3 +45,14 @@ Every fact must cite where it came from. Never invent numbers.
 ## Open questions
 
 - Q-1: <what the inputs do not answer, or where they conflict> [inputs/<file>.md]
+
+## Sources
+
+<!--
+Every source you found, and whether you used it. One line each:
+- inputs/<file>.md: used
+- inputs/<file>.md: not relevant (<why>)
+Put the original link (issue, Doc, Sheet) on the first line of the saved copy.
+-->
+
+- inputs/<file>.md: used

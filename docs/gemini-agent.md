@@ -32,13 +32,12 @@ Gemini Enterprise web app → **Skills** → add → **Upload skill** → choose
 Upload the files in `demo/act1-data/` to Drive first (see its README). The
 ticket is GitHub Issue #1. Then start a new chat with Gemini Agent and send:
 
-> Use the write-spec skill for the rush orders feature. The inputs are the
-> client ticket (GitHub issue MKand/softwareFactorywithGA#1), the "Ops capacity
-> (week 14)" sheet, the "Support notes - delivery complaints" doc, the
-> "Engineering security policy" doc, and the decisions doc "Rush orders - pinned
-> decisions". Write the spec, run the skill's check script and repair until it
-> passes (at most 3 rounds). Then report the check output, the conflicts between
-> the inputs, and the open questions that need a decision.
+> Write the spec for GitHub issue MKand/softwareFactorywithGA#1 using the
+> write-spec skill. Paste the raw check output, then list the conflicts and the
+> open questions that need a decision.
+
+The prompt names only the ticket. The skill tells the agent which source types
+it needs and where they usually live; finding them is part of the test.
 
 If Gemini Agent can't reach GitHub, attach `dist/rush-orders-inputs.zip`
 instead.

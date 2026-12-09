@@ -30,6 +30,7 @@ REQUIRED_SECTIONS = [
     "Acceptance criteria",
     "API contract",
     "Open questions",
+    "Sources",
 ]
 
 CITATION = re.compile(r"\[(inputs/[\w./-]+\.md|D-\d+)\]")
@@ -39,6 +40,7 @@ QUESTION = re.compile(r"^- (Q-\d+):\s*(.+)$")
 AC_HEADING = re.compile(r"^### (AC-\d+):\s*\S")
 DECISION = re.compile(r"^- (D-\d+):\s*(.+)$")
 ID_REF = re.compile(r"\b([CD]-\d+)\b")
+SOURCE = re.compile(r"^- (inputs/[\w./-]+\.md):\s*(used|not relevant)\b(.*)$")
 
 
 @dataclass
@@ -120,7 +122,12 @@ def parse_acceptance(lines: list[str], report: Report) -> dict[str, set[str]]:
     return covers
 
 
-def check_spec(spec_path: Path, decisions_path: Path | None = None, root: Path | None = None) -> Report:
+def check_spec(
+    spec_path: Path,
+    decisions_path: Path | None = None,
+    root: Path | None = None,
+    required: list[str] | None = None,
+) -> Report:
     report = Report()
     root = root or Path.cwd()
     decisions_path = decisions_path or spec_path.parent / "decisions.md"
@@ -199,12 +206,54 @@ def check_spec(spec_path: Path, decisions_path: Path | None = None, root: Path |
             question_count += 1
             check_citations(m.group(1), line, root, decisions, report)
 
+    # 8. Sources: the agent declares every source it found, and whether it used
+    # it. Used sources must be cited in the spec; ruled-out sources need a reason;
+    # every saved input must be declared. The check can only see what the agent
+    # declares, so in a real setup the list of required sources comes from the
+    # ticket or the skill, not from the agent.
+    all_cites = set(CITATION.findall("\n".join("\n".join(sections[s]) for s in REQUIRED_SECTIONS if s != "Sources")))
+    declared: dict[str, str] = {}
+    for line in body("Sources"):
+        m = SOURCE.match(line.strip())
+        if not m:
+            if line.strip().startswith("- "):
+                report.errors.append(
+                    f"Source line not understood: '{line.strip()[:60]}'. Use '- inputs/<file>.md: used' "
+                    "or '- inputs/<file>.md: not relevant (<reason>)'."
+                )
+            continue
+        path, status, rest = m.group(1), m.group(2), m.group(3)
+        declared[path] = status
+        if not (root / path).exists():
+            report.errors.append(f"Source {path}: declared but the file does not exist.")
+        if status == "used" and path not in all_cites:
+            report.errors.append(f"Source {path}: declared as used but never cited in the spec.")
+        if status == "not relevant" and not re.search(r"\(\s*\S.*\)", rest):
+            report.errors.append(f"Source {path}: marked not relevant without a reason in brackets.")
+    inputs_dir = root / "inputs"
+    input_files = sorted(inputs_dir.glob("*.md")) if inputs_dir.is_dir() else []
+    for p in input_files:
+        name = f"inputs/{p.name}"
+        if name not in declared:
+            report.errors.append(f"{name}: not declared under Sources. Say whether it was used.")
+    # Required source types come from the skill, not from the agent, so a source
+    # the agent never found still shows up as missing.
+    for kind in required or []:
+        if f"inputs/{kind}.md" not in declared:
+            report.errors.append(
+                f"Required source '{kind}' is missing from Sources. Find it and save it as inputs/{kind}.md, "
+                "or report that it can't be found."
+            )
+
     report.stats = {
         "constraints": len(constraints),
         "edge_cases": edge_count,
         "acceptance_criteria": len(covers),
         "pinned_decisions": len(decisions),
         "open_questions": question_count,
+        "sources_declared": len(declared),
+        "sources_used": sum(1 for s in declared.values() if s == "used"),
+        "inputs_found": len(input_files),
     }
     return report
 
@@ -215,9 +264,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--decisions", type=Path, default=None)
     parser.add_argument("--root", type=Path, default=Path.cwd(), help="Repo root for citation paths.")
     parser.add_argument("--json", action="store_true", help="Print a JSON report.")
+    parser.add_argument("--require", default="", help="Comma-separated source types that must appear in Sources.")
     args = parser.parse_args(argv)
 
-    report = check_spec(args.spec, args.decisions, args.root)
+    required = [r.strip() for r in args.require.split(",") if r.strip()]
+    report = check_spec(args.spec, args.decisions, args.root, required)
     if args.json:
         print(json.dumps({"passed": report.passed, "errors": report.errors, "stats": report.stats}, indent=2))
     else:

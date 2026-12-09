@@ -17,6 +17,7 @@ Rush orders ship first without breaking other clients' delivery promises.
 ## Success metrics
 
 - 95% of rush orders placed before 14:00 ship the same day [inputs/ticket.md]
+- Late-delivery complaints from other clients go down [inputs/support-notes.md]
 
 ## Constraints
 
@@ -50,6 +51,13 @@ Rush orders ship first without breaking other clients' delivery promises.
 ## Open questions
 
 - Q-1: Is the cap per day or per shift? [inputs/ops-capacity.md]
+
+## Sources
+
+- inputs/ticket.md: used
+- inputs/ops-capacity.md: used
+- inputs/security-policy.md: used
+- inputs/support-notes.md: used
 """
 
 DECISIONS = "- D-1: Rush orders may use at most 20% of total daily capacity. (Ops lead, 2026-12-08)\n"
@@ -118,6 +126,34 @@ def test_pinned_decision_must_reach_the_spec(tmp_path):
 def test_citing_unknown_decision_fails(tmp_path):
     errors = errors_for(tmp_path, GOOD_SPEC, decisions="")
     assert any("cites D-1, which is not in decisions.md" in e for e in errors)
+
+
+def test_undeclared_input_fails(tmp_path):
+    spec = GOOD_SPEC.replace("- inputs/support-notes.md: used\n", "")
+    errors = errors_for(tmp_path, spec)
+    assert any("inputs/support-notes.md: not declared under Sources" in e for e in errors)
+
+
+def test_declared_used_but_not_cited_fails(tmp_path):
+    spec = GOOD_SPEC.replace("- Late-delivery complaints from other clients go down [inputs/support-notes.md]\n", "")
+    errors = errors_for(tmp_path, spec)
+    assert any("inputs/support-notes.md: declared as used but never cited" in e for e in errors)
+
+
+def test_source_ruled_out_needs_reason(tmp_path):
+    spec = GOOD_SPEC.replace("- Late-delivery complaints from other clients go down [inputs/support-notes.md]\n", "")
+    no_reason = spec.replace("- inputs/support-notes.md: used", "- inputs/support-notes.md: not relevant")
+    assert any("without a reason" in e for e in errors_for(tmp_path, no_reason))
+    with_reason = spec.replace("- inputs/support-notes.md: used", "- inputs/support-notes.md: not relevant (repeats the ticket)")
+    assert errors_for(tmp_path, with_reason) == []
+
+
+def test_required_source_type_missing_fails(tmp_path):
+    spec_path = write(tmp_path, GOOD_SPEC)
+    report = check_spec(spec_path, root=ROOT, required=["ticket", "ops-capacity", "support-notes", "security-policy"])
+    assert report.passed, report.errors
+    report = check_spec(spec_path, root=ROOT, required=["ticket", "pricing-rules"])
+    assert any("Required source 'pricing-rules' is missing" in e for e in report.errors)
 
 
 @pytest.mark.parametrize("decisions", ["", "<!-- - D-1: commented out -->\n"])
