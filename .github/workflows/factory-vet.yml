@@ -2,7 +2,7 @@
 # (or Run workflow on the Actions tab). Scion only gathers evidence; this repo's
 # branch protection merges on the factory:pass label that the orchestrator sets.
 #
-# One-time setup: see docs/scion-act2.md (Workload Identity Federation for this
+# One-time setup: see docs/scion-act3.md (Workload Identity Federation for this
 # repo, plus the SCION_HUB_TOKEN repo secret).
 name: factory-vet
 
@@ -65,7 +65,7 @@ jobs:
           PR: ${{ steps.pr.outputs.number }}
         run: |
           AGENT="orchestrator-pr${PR}"
-          scion --project "$SCION_PROJECT_ID" delete "$AGENT" >/dev/null 2>&1 || true
+          scion --project "$SCION_PROJECT_ID" delete "$AGENT" --force >/dev/null 2>&1 || true
           scion --project "$SCION_PROJECT_ID" start "$AGENT" --type orchestrator --role full \
             --non-interactive --wait-ready --wait-timeout 10m
           scion --project "$SCION_PROJECT_ID" message "$AGENT" "Vet PR #${PR}. Spec: specs/rush-orders/spec.md."

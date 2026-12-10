@@ -7,7 +7,9 @@ release.
 
 - **Act 1, Decide once:** an agent turns conflicting inputs into a spec that
   passes a fixed check. A person pins the key decision.
-- **Act 2, Prove it was honoured:** a Scion agent team on GKE checks the PR
+- **Act 2, Build (not shown in the demo):** a local Antigravity session builds
+  the feature from the spec's acceptance criteria and opens a PR.
+- **Act 3, Prove it was honoured:** a Scion agent team on GKE checks the PR
   against the spec, and fixed rules decide when a person needs to look.
 
 ## Folder structure
@@ -21,12 +23,12 @@ specs/TEMPLATE.md          The fixed shape every spec follows
 specs/rush-orders/         decisions.md (people only) and spec.md (written by the agent)
 factory/spec_check.py      Deterministic spec check, no LLM
 factory/package_skill.py   Builds dist/ ZIPs for Gemini Agent (skill + inputs)
-factory/pr_gate.py         Deterministic PR gate for Act 2, no LLM
-scion/templates/           Act 2 Scion agents: orchestrator, spec-tracer, tester, security
+factory/pr_gate.py         Deterministic PR gate for Act 3, no LLM
+scion/templates/           Act 3 Scion agents: orchestrator, spec-tracer, tester, security
 .github/workflows/         factory-vet: the PR label that starts the Scion team
 factory/prompts/           Prompt used to run Act 1
 docs/gemini-agent.md       How to run Act 1 in Gemini Agent
-docs/scion-act2.md         How Act 2 runs on hosted Scion, and its one-time setup
+docs/scion-act3.md         How Act 3 runs on hosted Scion, and its one-time setup
 tests/                     Tests for the spec check
 ```
 
@@ -40,8 +42,8 @@ tests/                     Tests for the spec check
 **Cloud**
 
 - A Gemini Enterprise org with Gemini Agent enabled (Act 1, main path)
-- Act 2: a hosted Scion hub (Cloud Run + IAP) with agents on GKE Autopilot, and
-  this repo on GitHub. See [docs/scion-act2.md](docs/scion-act2.md)
+- Act 3: a hosted Scion hub (Cloud Run + IAP) with agents on GKE Autopilot, and
+  this repo on GitHub. See [docs/scion-act3.md](docs/scion-act3.md)
 
 ## Run locally
 
@@ -64,9 +66,9 @@ python factory/spec_check.py specs/rush-orders/spec.md
 Then add the human decision to `specs/rush-orders/decisions.md` and run it again.
 The check fails until the decision appears in the constraints and the acceptance criteria.
 
-## Act 2: vet the PR
+## Act 3: vet the PR
 
-Add the `factory:vet` label to the PR. See [docs/scion-act2.md](docs/scion-act2.md).
+Add the `factory:vet` label to the PR. See [docs/scion-act3.md](docs/scion-act3.md).
 To run the gate by hand on collected evidence:
 
 ```

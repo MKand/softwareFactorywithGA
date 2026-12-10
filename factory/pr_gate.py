@@ -1,6 +1,6 @@
 """Deterministic PR gate. No LLM.
 
-Reads the evidence that the Act 2 agents collected for one pull request and
+Reads the evidence that the Act 3 agents collected for one pull request and
 decides PASS or HOLD with fixed rules. Agents gather evidence; this script
 decides; people handle every HOLD.
 
@@ -16,7 +16,9 @@ Rules, in order. Any hit means HOLD:
     R2  every changed hunk traces to an acceptance criterion in the spec
     R3  the PR does not change a pinned human decision (D-n); that needs a person
     R4  every acceptance criterion has a test, and every test passes
-    R5  no open security finding at HIGH or CRITICAL
+    R5  the security scan was done by CodeMender, and has no open finding at HIGH or CRITICAL
+        (factory/gate_config.json can turn off the CodeMender requirement for rehearsals;
+        the gate then says so on every PR)
 
 Usage:
     python factory/pr_gate.py evidence/ --spec specs/rush-orders/spec.md
@@ -36,6 +38,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 EVIDENCE_FILES = {"trace": "trace.json", "tests": "tests.json", "security": "security.json"}
+REQUIRED_SECURITY_TOOL = "codemender"
+CONFIG_PATH = Path(__file__).with_name("gate_config.json")
 BLOCKING_SEVERITIES = {"HIGH", "CRITICAL"}
 KNOWN_SEVERITIES = {"LOW", "MEDIUM", "HIGH", "CRITICAL"}
 AC_HEADING = re.compile(r"^### (AC-\d+):\s*\S", re.MULTILINE)
@@ -46,6 +50,7 @@ DECISION_ID = re.compile(r"^D-\d+$")
 class Verdict:
     holds: list[str] = field(default_factory=list)
     needs_person: list[str] = field(default_factory=list)
+    notices: list[str] = field(default_factory=list)
     stats: dict[str, object] = field(default_factory=dict)
 
     @property
@@ -57,6 +62,7 @@ class Verdict:
             "verdict": "PASS" if self.passed else "HOLD",
             "holds": self.holds,
             "needs_person": self.needs_person,
+            "notices": self.notices,
             "stats": self.stats,
         }
 
@@ -155,8 +161,29 @@ def check_tests(tests: dict, spec_acs: list[str], verdict: Verdict) -> None:
     verdict.stats["tests_failed"] = failed
 
 
-def check_security(security: dict, verdict: Verdict) -> None:
-    """R5: no open finding at a blocking severity. Unknown severities block too."""
+def load_config(path: Path = CONFIG_PATH) -> dict:
+    """Gate settings owned by people. Missing file means the strict defaults."""
+    if not path.is_file():
+        return {"codemender_required": True}
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def check_security(security: dict, verdict: Verdict, codemender_required: bool = True) -> None:
+    """R5: CodeMender ran, and no open finding is at a blocking severity. Unknown severities block too."""
+    tool = str(security.get("tool", "")).lower()
+    if tool != REQUIRED_SECURITY_TOOL:
+        if codemender_required:
+            verdict.holds.append(
+                f"R5: security evidence comes from {tool or 'an unnamed tool'}, not CodeMender; "
+                "the security scan must be CodeMender"
+            )
+        else:
+            verdict.notices.append(
+                f"REHEARSAL: security scan by {tool or 'an unnamed tool'}, not CodeMender "
+                "(codemender_required is false in factory/gate_config.json)"
+            )
+    if tool in ("", "unavailable"):
+        verdict.holds.append("R5: no security scan was run")
     findings = security.get("findings") or []
     blocking = 0
     for finding in findings:
@@ -176,7 +203,8 @@ def check_security(security: dict, verdict: Verdict) -> None:
     verdict.stats["security_findings_blocking"] = blocking
 
 
-def gate(evidence_dir: Path, spec_path: Path) -> Verdict:
+def gate(evidence_dir: Path, spec_path: Path, config: dict | None = None) -> Verdict:
+    config = load_config() if config is None else config
     verdict = Verdict()
     if not spec_path.is_file():
         verdict.holds.append(f"R1: spec not found at {spec_path}")
@@ -191,7 +219,7 @@ def gate(evidence_dir: Path, spec_path: Path) -> Verdict:
     if "tests" in evidence:
         check_tests(evidence["tests"], spec_acs, verdict)
     if "security" in evidence:
-        check_security(evidence["security"], verdict)
+        check_security(evidence["security"], verdict, bool(config.get("codemender_required", True)))
     return verdict
 
 
@@ -211,6 +239,8 @@ def to_markdown(verdict: Verdict) -> str:
         f"| Acceptance criteria with passing tests | {s.get('acs_tested', 0)} of {s.get('acs_total', 0)} tested, {s.get('tests_failed', 0)} failing |",
         f"| Security ({s.get('security_tool', 'unknown')}) | {s.get('security_findings_open', 0)} open, {s.get('security_findings_blocking', 0)} blocking |",
     ]
+    if verdict.notices:
+        lines += ["", "**Notices**", ""] + [f"- {n}" for n in verdict.notices]
     if verdict.holds:
         lines += ["", "**Why it holds**", ""] + [f"- {h}" for h in verdict.holds]
     if verdict.needs_person:

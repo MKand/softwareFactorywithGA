@@ -58,6 +58,7 @@ Rush orders ship first without breaking other clients' delivery promises.
 - inputs/ops-capacity.md: used
 - inputs/security-policy.md: used
 - inputs/support-notes.md: used
+- inputs/current-system.md: not relevant (test fixture covers other sources)
 """
 
 DECISIONS = "- D-1: Rush orders may use at most 20% of total daily capacity. (Ops lead, 2026-12-08)\n"

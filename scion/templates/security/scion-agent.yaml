@@ -1,5 +1,5 @@
 schema_version: "1"
-description: "Act 2 security: scans the PR diff with CodeMender (or the fallback review) and reports findings"
+description: "Act 3 security: scans the PR diff with CodeMender (required by gate rule R5) and reports findings"
 agent_instructions: agents.md
 system_prompt: system-prompt.md
 default_harness_config: antigravity

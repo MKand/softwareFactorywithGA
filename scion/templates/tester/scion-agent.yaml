@@ -1,5 +1,5 @@
 schema_version: "1"
-description: "Act 2 tester: writes and runs one test per acceptance criterion against the PR head"
+description: "Act 3 tester: writes and runs one test per acceptance criterion against the PR head"
 agent_instructions: agents.md
 system_prompt: system-prompt.md
 default_harness_config: antigravity

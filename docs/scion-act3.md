@@ -1,4 +1,4 @@
-# Act 2: Scion vets the PR
+# Act 3: Scion verifies the PR
 
 A person clicks one button on the PR (the `factory:vet` label). A Scion orchestrator
 on GKE starts three agents that each post evidence on the PR. A fixed script
@@ -13,7 +13,7 @@ on `factory:pass`. Scion never merges.
 | `scion/templates/orchestrator` | Scion hub | Starts the three agents, collects their evidence, runs the gate, posts the result and label |
 | `scion/templates/spec-tracer` | Scion hub | Maps every changed hunk to an `AC-n`; flags changes to pinned decisions (`D-n`) |
 | `scion/templates/tester` | Scion hub | One passing test per acceptance criterion, run against the PR head |
-| `scion/templates/security` | Scion hub | CodeMender on the diff when `cm` is installed, otherwise an agent review |
+| `scion/templates/security` | Scion hub | CodeMender on the diff (required: gate rule R5 holds without it) |
 | `factory/pr_gate.py` | Repo | Rules R1 to R5 (see the docstring). Exit 0 PASS, 1 HOLD |
 
 Evidence format: each agent posts one PR comment starting with
@@ -67,4 +67,4 @@ shapes are in each template's `agents.md` and in `tests/test_pr_gate.py`.
 
 - The first agent on a cold Autopilot node can be preempted by GKE system pods. The orchestrator retries once.
 - The task given at `scion start` is not delivered; work is always handed over with `scion message`.
-- CodeMender needs an allowlisted project. Until then the security agent reports `"tool": "agent-review"`.
+- CodeMender is required (rule R5). It needs an allowlisted project and the `cm` client in the agent image; until both are in place every run holds on R5.

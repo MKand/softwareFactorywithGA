@@ -1,5 +1,5 @@
 schema_version: "1"
-description: "Act 2 orchestrator: splits PR vetting across three agents, runs the fixed gate, reports on the PR"
+description: "Act 3 orchestrator: splits PR vetting across three agents, runs the fixed gate, reports on the PR"
 agent_instructions: agents.md
 system_prompt: system-prompt.md
 default_harness_config: antigravity

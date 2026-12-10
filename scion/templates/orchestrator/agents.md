@@ -18,11 +18,19 @@ Start each one, then send it the work with `scion message` (the start task alone
 scion start spec-tracer-pr<N> --type spec-tracer --role baseline --non-interactive --no-wait
 scion start tester-pr<N>      --type tester      --role baseline --non-interactive --no-wait
 scion start security-pr<N>    --type security    --role baseline --non-interactive --no-wait
-scion message spec-tracer-pr<N> "PR #<N>, head <sha>, branch <ref>, spec <spec path>. Reply to <your agent name> when done."
 ```
 
-Send the same message to `tester-pr<N>` and `security-pr<N>`. If a start fails because the pod
-was preempted, delete that agent and start it once more.
+Then give each one its work. All three get the same message, because each one needs the
+PR number, head commit, branch and spec path:
+
+```
+scion message spec-tracer-pr<N> "PR #<N>, head <sha>, branch <ref>, spec <spec path>. Reply to <your agent name> when done."
+scion message tester-pr<N>      "PR #<N>, head <sha>, branch <ref>, spec <spec path>. Reply to <your agent name> when done."
+scion message security-pr<N>    "PR #<N>, head <sha>, branch <ref>, spec <spec path>. Reply to <your agent name> when done."
+```
+
+`scion start` creates the agent (pod, repo clone, signed-in Antigravity). `scion message` hands
+it the job. If a start fails because the pod was preempted, delete that agent and start it once more.
 
 ## 3. Collect evidence
 
@@ -50,9 +58,10 @@ to change it.
 - Set exactly one label: `factory:pass` or `factory:hold` (remove the other and `factory:vet`).
 - Message the person who asked you: one line with the verdict and the PR link.
 
-## 6. Clean up
+## 6. Wrap up
 
-Delete the three specialist agents (`scion delete <name>`), then mark yourself done:
+Stop the three specialist agents (`scion stop <name>`), but do not delete them: stopped agents
+free their pods and stay on the hub as the record of this run. Then mark yourself done:
 `sciontool status task_completed "PR #<N> vetted: <PASS|HOLD>"`.
 
 ## Rules

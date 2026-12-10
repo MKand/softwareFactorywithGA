@@ -69,8 +69,11 @@ def write(tmp_path: Path, evidence: dict[str, dict], spec: str = SPEC) -> tuple[
     return evidence_dir, spec_path
 
 
-def run(tmp_path: Path, evidence: dict[str, dict], spec: str = SPEC):
-    return gate(*write(tmp_path, evidence, spec))
+STRICT = {"codemender_required": True}
+
+
+def run(tmp_path: Path, evidence: dict[str, dict], spec: str = SPEC, config: dict = STRICT):
+    return gate(*write(tmp_path, evidence, spec), config=config)
 
 
 def test_good_evidence_passes(tmp_path):
@@ -148,6 +151,43 @@ def test_blocking_or_unrated_security_finding_holds(tmp_path, severity):
     )
     verdict = run(tmp_path, evidence)
     assert any(h.startswith("R5") and "F-2" in h for h in verdict.holds)
+
+
+@pytest.mark.parametrize("tool", ["agent-review", "", None])
+def test_security_scan_must_be_codemender(tmp_path, tool):
+    evidence = good_evidence()
+    if tool is None:
+        del evidence["security"]["tool"]
+    else:
+        evidence["security"]["tool"] = tool
+    verdict = run(tmp_path, evidence)
+    assert any(h.startswith("R5") and "must be CodeMender" in h for h in verdict.holds)
+
+
+def test_rehearsal_mode_allows_agent_review_but_says_so(tmp_path):
+    evidence = good_evidence()
+    evidence["security"]["tool"] = "agent-review"
+    verdict = run(tmp_path, evidence, config={"codemender_required": False})
+    assert verdict.passed, verdict.holds
+    assert any("REHEARSAL" in n for n in verdict.notices)
+    assert "REHEARSAL" in to_markdown(verdict)
+
+
+def test_rehearsal_mode_still_needs_a_scan(tmp_path):
+    evidence = good_evidence()
+    evidence["security"]["tool"] = "unavailable"
+    verdict = run(tmp_path, evidence, config={"codemender_required": False})
+    assert "R5: no security scan was run" in verdict.holds
+
+
+def test_rehearsal_mode_still_holds_on_high_findings(tmp_path):
+    evidence = good_evidence()
+    evidence["security"]["tool"] = "agent-review"
+    evidence["security"]["findings"].append(
+        {"id": "F-9", "severity": "HIGH", "status": "OPEN", "file": "app/main.py", "title": "Missing check"}
+    )
+    verdict = run(tmp_path, evidence, config={"codemender_required": False})
+    assert any(h.startswith("R5") and "F-9" in h for h in verdict.holds)
 
 
 def test_fixed_high_finding_does_not_hold(tmp_path):
