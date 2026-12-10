@@ -38,6 +38,7 @@ class OrderIn(BaseModel):
     client_id: str
     sku: str
     quantity: int = Field(gt=0, le=1000)
+    rush: bool = False
 
 
 class OrderOut(BaseModel):
@@ -48,6 +49,7 @@ class OrderOut(BaseModel):
     warehouse: str
     status: str
     ship_date: date
+    rush: bool = False
 
 
 @app.get("/healthz")
@@ -73,12 +75,22 @@ def create_order(
 ) -> OrderOut:
     if "orders:write" not in permissions:
         raise HTTPException(status_code=403, detail="Caller may not create orders.")
+    if body.rush and "orders:rush" not in permissions:
+        raise HTTPException(status_code=403, detail="Caller may not create rush orders.")
     if body.client_id not in CLIENTS:
         raise HTTPException(status_code=422, detail=f"Unknown client '{body.client_id}'.")
-    order = store.place_order(body.client_id, body.sku, body.quantity, day)
+    if body.rush and store.rush_capacity_left(day) == 0:
+        # D-1 caps rush orders at 20% of the day's total capacity. Overflow handling
+        # (reject, next day, or downgrade) is still open (spec Q-3); until a person
+        # pins it, the service rejects so no normal order is displaced.
+        raise HTTPException(status_code=409, detail="Rush capacity for today is used up.")
+    order = store.place_order(body.client_id, body.sku, body.quantity, day, rush=body.rush)
     if order is None:
         raise HTTPException(status_code=409, detail="Not enough stock in any warehouse.")
-    log.info("order %s created for client %s at %s", order.id, order.client_id, order.warehouse)
+    log.info(
+        "order %s created for client %s at %s (rush=%s)",
+        order.id, order.client_id, order.warehouse, order.rush,
+    )
     return OrderOut(**order.__dict__)
 
 
