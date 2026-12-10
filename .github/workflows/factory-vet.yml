@@ -1,0 +1,77 @@
+# Starts the Scion vetting team for a PR. The "button" is the factory:vet label
+# (or Run workflow on the Actions tab). Scion only gathers evidence; this repo's
+# branch protection merges on the factory:pass label that the orchestrator sets.
+#
+# One-time setup: see docs/scion-act2.md (Workload Identity Federation for this
+# repo, plus the SCION_HUB_TOKEN repo secret).
+name: factory-vet
+
+on:
+  pull_request:
+    types: [labeled]
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: "PR number to vet"
+        required: true
+
+permissions:
+  contents: read
+  id-token: write
+  pull-requests: write
+
+env:
+  GCP_PROJECT: agentic-platform-demo-495009
+  WIF_PROVIDER: projects/930918848655/locations/global/workloadIdentityPools/github/providers/softwarefactory
+  CLI_SA: scion-cli-sf-h1@agentic-platform-demo-495009.iam.gserviceaccount.com
+  IAP_AUDIENCE: 930918848655-7g91u94ngnp0ktst5ilj9glbnll9ban5.apps.googleusercontent.com
+  SCION_HUB_ENDPOINT: https://sf-h1-2ip4i2c2fq-ez.a.run.app
+  SCION_PROJECT_ID: 3dae6124-ee97-4de0-8f15-f7a182dca889
+  SCION_VERSION: v0.4.0
+
+jobs:
+  vet:
+    if: github.event_name == 'workflow_dispatch' || github.event.label.name == 'factory:vet'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Which PR
+        id: pr
+        env:
+          PR_FROM_LABEL: ${{ github.event.pull_request.number }}
+          PR_FROM_INPUT: ${{ inputs.pr }}
+        run: echo "number=${PR_FROM_LABEL:-$PR_FROM_INPUT}" >> "$GITHUB_OUTPUT"
+
+      - name: Sign in to Google Cloud (no keys) and get an IAP token
+        id: auth
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ env.WIF_PROVIDER }}
+          service_account: ${{ env.CLI_SA }}
+          token_format: id_token
+          id_token_audience: ${{ env.IAP_AUDIENCE }}
+          id_token_include_email: true
+
+      - name: Install the Scion CLI
+        run: |
+          curl -sSfL "https://github.com/GoogleCloudPlatform/scion/releases/download/${SCION_VERSION}/scion-linux-amd64.tar.gz" | tar -xz -C /usr/local/bin scion
+          scion version | head -1
+
+      - name: Start the orchestrator and hand it the PR
+        env:
+          SCION_TRANSPORT_MODE: iap
+          SCION_TRANSPORT_TOKEN: ${{ steps.auth.outputs.id_token }}
+          SCION_HUB_TOKEN: ${{ secrets.SCION_HUB_TOKEN }}
+          PR: ${{ steps.pr.outputs.number }}
+        run: |
+          AGENT="orchestrator-pr${PR}"
+          scion --project "$SCION_PROJECT_ID" delete "$AGENT" >/dev/null 2>&1 || true
+          scion --project "$SCION_PROJECT_ID" start "$AGENT" --type orchestrator --role full \
+            --non-interactive --wait-ready --wait-timeout 10m
+          scion --project "$SCION_PROJECT_ID" message "$AGENT" "Vet PR #${PR}. Spec: specs/rush-orders/spec.md."
+
+      - name: Say so on the PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ steps.pr.outputs.number }}
+        run: gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --body "Factory vetting requested. The Scion orchestrator \`orchestrator-pr${PR}\` is starting its team."

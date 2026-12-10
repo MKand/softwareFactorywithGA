@@ -1,0 +1,6 @@
+schema_version: "1"
+description: "Act 2 spec-tracer: maps every changed hunk to an acceptance criterion and flags changes to pinned decisions"
+agent_instructions: agents.md
+system_prompt: system-prompt.md
+default_harness_config: antigravity
+max_duration: 30m
