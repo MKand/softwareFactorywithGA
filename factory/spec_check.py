@@ -33,14 +33,15 @@ REQUIRED_SECTIONS = [
     "Sources",
 ]
 
-CITATION = re.compile(r"\[(inputs/[\w./-]+\.md|D-\d+)\]")
+SOURCE_ID = r"(?:inputs/[\w./-]+\.md|(?:bq|gdoc|gcs|github):[\w./#-]+)"
+CITATION = re.compile(rf"\[({SOURCE_ID}|D-\d+)\]")
 CONSTRAINT = re.compile(r"^- (C-\d+):\s*(.+)$")
 EDGE_CASE = re.compile(r"^- (E-\d+):\s*(.+)$")
 QUESTION = re.compile(r"^- (Q-\d+):\s*(.+)$")
 AC_HEADING = re.compile(r"^### (AC-\d+):\s*\S")
 DECISION = re.compile(r"^- (D-\d+):\s*(.+)$")
 ID_REF = re.compile(r"\b([CD]-\d+)\b")
-SOURCE = re.compile(r"^- (inputs/[\w./-]+\.md):\s*(used|not relevant)\b(.*)$")
+SOURCE = re.compile(rf"^- ({SOURCE_ID}):\s*(used|not relevant)\b(.*)$")
 
 
 @dataclass
@@ -84,7 +85,9 @@ def load_decisions(path: Path) -> dict[str, str]:
 def check_citations(item_id: str, line: str, root: Path, decisions: dict[str, str], report: Report) -> None:
     cites = CITATION.findall(line)
     if not cites:
-        report.errors.append(f"{item_id}: no citation. Add [inputs/<file>.md] or [D-<n>].")
+        report.errors.append(
+            f"{item_id}: no citation. Add [inputs/<file>.md], [bq:<dataset>.<table>], [gdoc:<name>], [gcs:<path>], [github:<ref>], or [D-<n>]."
+        )
         return
     for cite in cites:
         if cite.startswith("inputs/") and not (root / cite).exists():
@@ -224,7 +227,7 @@ def check_spec(
             continue
         path, status, rest = m.group(1), m.group(2), m.group(3)
         declared[path] = status
-        if not (root / path).exists():
+        if path.startswith("inputs/") and not (root / path).exists():
             report.errors.append(f"Source {path}: declared but the file does not exist.")
         if status == "used" and path not in all_cites:
             report.errors.append(f"Source {path}: declared as used but never cited in the spec.")
@@ -239,10 +242,11 @@ def check_spec(
     # Required source types come from the skill, not from the agent, so a source
     # the agent never found still shows up as missing.
     for kind in required or []:
-        if f"inputs/{kind}.md" not in declared:
+        expected_id = kind if ":" in kind else f"inputs/{kind}.md"
+        if expected_id not in declared:
             report.errors.append(
-                f"Required source '{kind}' is missing from Sources. Find it and save it as inputs/{kind}.md, "
-                "or report that it can't be found."
+                f"Required source '{kind}' is missing from Sources. Declare '{expected_id}: used' "
+                "(or 'not relevant (<reason>)'), or report that it can't be found."
             )
 
     report.stats = {

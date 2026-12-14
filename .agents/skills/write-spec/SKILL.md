@@ -24,25 +24,22 @@ named `inputs/` in your working directory, so citations like
 
 ## Find the sources yourself
 
-You start from the ticket only. Find the other sources yourself: follow links in
-the ticket, and search Drive for the feature name and the topics below. A spec
-needs one source of each type. Save a plain-text copy of each in `inputs/`:
+You start from the ticket only. Find the other sources yourself from their
+native datastores (via BigQuery, GitHub, Google Docs, or GCS). A spec needs
+each source below:
 
-| Source type | Where it usually lives | Save as |
+| Source type | Native datastore | Cite as |
 | :--- | :--- | :--- |
-| Client ticket | The GitHub Issue you were given | `inputs/ticket.md` |
-| Current system | The ticket's repo: README, `AGENTS.md`, and the app code (endpoints, data model, existing rules) | `inputs/current-system.md` |
-| Ops capacity | A Google Sheet about warehouse or shift capacity | `inputs/ops-capacity.md` |
-| Support notes | A Google Doc of client complaints or support feedback | `inputs/support-notes.md` |
-| Security policy | The engineering security policy Doc, in a Policies folder | `inputs/security-policy.md` |
-| Pinned decisions | A Google Doc named "<feature> - pinned decisions" | `decisions.md` |
+| Client ticket | GitHub Issue (`MKand/softwareFactorywithGA#1`) | `github:issue#1` |
+| Current system | Repo `main` branch (`README.md`, `AGENTS.md`, `app/main.py`, `app/store.py`) | `github:main` |
+| Ops capacity & utilization | BigQuery `agentic-platform-demo-495009.warehouse_ops` (`capacity`, `daily_utilization`) | `bq:warehouse_ops.capacity`, `bq:warehouse_ops.daily_utilization` |
+| Support SLAs & complaints | BigQuery `agentic-platform-demo-495009.warehouse_ops` (`client_slas`, `delivery_complaints`) | `bq:warehouse_ops.client_slas`, `bq:warehouse_ops.delivery_complaints` |
+| Security policy | Google Doc "Warehouse Platform - Engineering Security Policy" (fallback: `gs://agentic-platform-demo-495009-sf-policies/security-policy.md`) | `gdoc:security-policy` (or `gcs:security-policy.md`) |
+| Pinned decisions | `specs/<feature>/decisions.md` in the repo | `D-<n>` |
 
-Put the source link on the first line of each copy. Copy the content as it is;
-do not summarise or fix it. The one exception is `inputs/current-system.md`:
-write a short factual summary of what the code does today (endpoints, request
-and response fields, error codes, how orders are scheduled), with file paths.
-If you can't find a source of some type, say so in your report and add an open
-question. Don't guess its content.
+If running offline against local files instead of live connectors, cite
+`[inputs/<file>.md]` as before. If you can't reach a source, say so in your
+report and add an open question. Don't guess its content.
 
 ## The spec is a change to an existing system
 
@@ -50,7 +47,7 @@ The feature is added to the existing service, not designed from scratch:
 
 - In **API contract**, list each existing endpoint the feature changes and
   exactly what changes (new fields, new errors). Say which endpoints stay the
-  same. Cite `[inputs/current-system.md]`.
+  same. Cite `[github:main]` (or `[inputs/current-system.md]` offline).
 - Acceptance criteria describe new or changed behaviour. Existing behaviour that
   must not break goes in **Constraints** (for example: "normal orders keep
   working as today").
@@ -66,11 +63,12 @@ The feature is added to the existing service, not designed from scratch:
 3. **Check.** Run the check script (Python 3, standard library only):
 
    ```
-   python <check script> <path to spec.md> --decisions <path to decisions.md> --root <folder that contains inputs/> \
-     --require ticket,current-system,ops-capacity,support-notes,security-policy
+   python <check script> <path to spec.md> --decisions <path to decisions.md> --root <repo root> \
+     --require github:issue#1,github:main,bq:warehouse_ops.capacity,bq:warehouse_ops.client_slas,gdoc:security-policy
    ```
 
-   `--require` makes the check fail if a source type is missing from `## Sources`.
+   (Use `gcs:security-policy.md` if you read the GCS fallback, or `--require ticket,current-system,ops-capacity,support-notes,security-policy` offline.)
+   `--require` makes the check fail if a source is missing from `## Sources`.
 
 4. **Repair.** If the check fails, fix only the reported errors and run it again.
    Stop after 3 repair rounds. If it still fails, stop and report the remaining
@@ -81,7 +79,8 @@ The feature is added to the existing service, not designed from scratch:
 ## Rules
 
 - Every constraint, edge case and open question cites its source:
-  `[inputs/<file>.md]` or `[D-<n>]` for a pinned decision.
+  `[bq:<dataset>.<table>]`, `[gdoc:<name>]`, `[gcs:<path>]`, `[github:<ref>]`,
+  `[inputs/<file>.md]`, or `[D-<n>]` for a pinned decision.
 - Never invent numbers, names or limits. If the inputs don't say it, write an
   open question.
 - Use every input you found, or say why not. List every source under `## Sources`

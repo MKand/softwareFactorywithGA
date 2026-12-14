@@ -133,7 +133,9 @@ def check_trace(trace: dict, spec_acs: list[str], verdict: Verdict) -> None:
             f"{change.get('summary', 'no summary')}"
         )
         verdict.holds.append(message)
-        verdict.needs_person.append(f"{decision} owner must confirm or reject the change")
+        ask = f"{decision} owner must confirm or reject the change"
+        if ask not in verdict.needs_person:
+            verdict.needs_person.append(ask)
     verdict.stats["hunks_traced"] = len(traced)
     verdict.stats["hunks_untraced"] = len(untraced)
 

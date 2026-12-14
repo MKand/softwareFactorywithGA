@@ -129,6 +129,17 @@ def test_changing_a_pinned_decision_needs_a_person(tmp_path):
     assert verdict.needs_person == ["D-1 owner must confirm or reject the change"]
 
 
+def test_same_decision_changed_twice_asks_the_owner_once(tmp_path):
+    evidence = good_evidence()
+    evidence["trace"]["decision_changes"] = [
+        {"decision": "D-1", "file": "app/store.py", "summary": "cap per shift"},
+        {"decision": "D-1", "file": "app/main.py", "summary": "error says per shift"},
+    ]
+    verdict = run(tmp_path, evidence)
+    assert sum(h.startswith("R3") for h in verdict.holds) == 2
+    assert verdict.needs_person == ["D-1 owner must confirm or reject the change"]
+
+
 def test_failing_test_holds(tmp_path):
     evidence = good_evidence()
     evidence["tests"]["results"][1]["status"] = "fail"

@@ -162,3 +162,25 @@ def test_spec_without_decisions_can_pass(tmp_path, decisions):
     spec = GOOD_SPEC.replace("- C-2: Rush orders use at most 20% of total daily capacity [D-1]\n", "")
     spec = spec.replace("[D-1]", "[inputs/ops-capacity.md]").replace("- Covers: C-2, D-1", "- Covers: C-1")
     assert errors_for(tmp_path, spec, decisions) == []
+
+
+def test_native_datastore_citations_pass(tmp_path):
+    spec = (
+        GOOD_SPEC
+        .replace("inputs/ticket.md", "github:issue#1")
+        .replace("inputs/ops-capacity.md", "bq:warehouse_ops.capacity")
+        .replace("inputs/support-notes.md", "bq:warehouse_ops.client_slas")
+        .replace("inputs/security-policy.md", "gdoc:security-policy")
+        .replace("inputs/current-system.md", "github:main")
+    )
+    spec_path = write(tmp_path, spec)
+    decisions_path = tmp_path / "decisions.md"
+    decisions_path.write_text(DECISIONS)
+    report = check_spec(
+        spec_path,
+        decisions_path,
+        root=tmp_path,
+        required=["github:issue#1", "bq:warehouse_ops.capacity", "bq:warehouse_ops.client_slas", "gdoc:security-policy"],
+    )
+    assert report.passed, report.errors
+

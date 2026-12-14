@@ -1,4 +1,4 @@
 {
-  "codemender_required": false,
-  "why": "Rehearsal mode until the demo project is allowlisted for CodeMender. Set to true once `cm` is in the agent image. Changed by people only."
+  "codemender_required": true,
+  "why": "CodeMender is enabled on the demo project and `cm` is baked into the agent image. Changed by people only."
 }

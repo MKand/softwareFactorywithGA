@@ -18,9 +18,9 @@ only accepts security evidence from CodeMender, so do not substitute your own re
      - Otherwise, do not review the code yourself. Post the evidence below with
        `"tool": "unavailable"` and an empty `findings` list, message the orchestrator
        "CodeMender not installed", and stop. The gate will hold, which is correct.
-3. Scan only the diff and the code that calls it:
+3. Scan only the diff and the code that calls it (`cm find --diff` exits 1 when HIGH/CRITICAL findings exist, which is expected — still run `cm report`):
    ```
-   cm find . --diff=origin/main --bypass-warning
+   cm find . --diff=origin/main -y --format=json --output=/tmp/cm-find.json || true
    cm report --format=json --status=OPEN > /tmp/cm.json
    ```
 4. Map every finding in `/tmp/cm.json` to the evidence shape below, keeping CodeMender's
